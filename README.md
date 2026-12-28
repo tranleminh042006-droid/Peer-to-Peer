@@ -96,6 +96,3 @@ Gói tin TCP gồm 4 byte độ dài (big-endian), theo sau là chuỗi JSON.
 - Private key và lịch sử chat lưu trên máy không mã hóa. Không commit `data/` và các file `*.db` (đã có trong `.gitignore`).
 - Chưa có nút bỏ chặn trên giao diện.
 
-| | | |
-| | | |
-| | | |
