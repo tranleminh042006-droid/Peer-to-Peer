@@ -30,9 +30,9 @@ Trên giao diện:
 
 Yêu cầu Python 3.9 trở lên và các máy ở cùng một mạng LAN.
 
+Mở terminal tại thư mục dự án (thư mục chứa `main.py`), rồi cài thư viện:
+
 ```bash
-git clone https://github.com/tranhuultai/012012301310_Group04_UDM09.git
-cd 012012301310_Group04_UDM09/P2PChat   # thư mục chứa main.py
 pip install -r requirements.txt
 ```
 
@@ -96,3 +96,6 @@ Gói tin TCP gồm 4 byte độ dài (big-endian), theo sau là chuỗi JSON.
 - Private key và lịch sử chat lưu trên máy không mã hóa. Không commit `data/` và các file `*.db` (đã có trong `.gitignore`).
 - Chưa có nút bỏ chặn trên giao diện.
 
+| | | |
+| | | |
+| | | |
