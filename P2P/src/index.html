@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>P2PChat — Secure LAN Web App</title>
+<style>
+:root { --bg-main: #0b1120; --bg-sidebar: #111827; --bg-panel: #1e293b; --bg-hover: #243247; --bg-input: #0f172a; --border: #2b384d; --text-main: #f1f5f9; --text-muted: #94a3b8; --accent: #3b82f6; --accent-hover: #2563eb; --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --msg-me: #2563eb; --msg-peer: #1e293b; }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { background: var(--bg-main); color: var(--text-main); height: 100vh; display: flex; overflow: hidden; }
+/* Sidebar */
+.sidebar { width: 340px; background: var(--bg-sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+.brand { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.brand-title { font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.dot-online { background: var(--success); box-shadow: 0 0 8px var(--success); }
+.dot-lan { background: var(--warning); }
+.dot-off { background: #64748b; }
+.me-card { padding: 12px 18px; background: rgba(30, 41, 59, 0.45); border-bottom: 1px solid var(--border); font-size: 0.83rem; }
+.me-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.fp-box { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; color: var(--text-muted); background: var(--bg-input); border: 1px solid var(--border); padding: 5px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-box:hover { border-color: var(--accent); color: var(--text-main); }
+.actions-bar { padding: 10px 14px; display: flex; gap: 6px; border-bottom: 1px solid var(--border); }
+.tabs { display: flex; border-bottom: 1px solid var(--border); }
+.tab { flex: 1; background: transparent; border: none; color: var(--text-muted); padding: 10px 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; }
+.item { padding: 10px 12px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 11px; margin-bottom: 4px; border: 1px solid transparent; transition: 0.12s; }
+.item:hover { background: rgba(255, 255, 255, 0.04); }
+.item.active { background: var(--bg-panel); border-color: var(--border); }
+.avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #8b5cf6); display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; position: relative; }
+.avatar-dot { position: absolute; right: 0; bottom: 0; border: 2px solid var(--bg-sidebar); }
+.item-body { flex: 1; min-width: 0; }
+.item-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.item-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-sub { font-size: 0.76rem; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { font-size: 0.65rem; padding: 2px 6px; border-radius: 999px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+.b-trusted { background: rgba(16, 185, 129, 0.18); color: var(--success); }
+.b-new { background: rgba(245, 158, 11, 0.18); color: var(--warning); }
+.b-danger { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+.b-unread { background: var(--accent); color: #fff; }
+/* Buttons */
+.btn { background: var(--accent); color: #fff; border: none; border-radius: 7px; padding: 7px 11px; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: 0.15s; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--accent-hover); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-ghost { background: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border); }
+.btn-ghost:hover:not(:disabled) { background: var(--bg-hover); }
+.btn-success { background: #059669; }
+.btn-success:hover { background: #047857; }
+.btn-danger { background: #dc2626; }
+.btn-danger:hover { background: #b91c1c; }
+/* Main Chat */
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.chat-header { min-height: 66px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--bg-sidebar); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.chat-title-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.chat-sub { font-size: 0.76rem; color: var(--text-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.messages { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+.msg { display: flex; flex-direction: column; flex-shrink: 0; width: fit-content; max-width: 70%; min-width: 0; height: auto; min-height: 0; padding: 7px 12px; border-radius: 14px; font-size: 0.91rem; line-height: 1.4; white-space: normal; overflow-wrap: break-word; }
+.msg.out { align-self: flex-end; background: var(--msg-me); border-bottom-right-radius: 4px; }
+.msg.in { align-self: flex-start; background: var(--msg-peer); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.msg-sender { font-size: 0.74rem; font-weight: 700; color: #93c5fd; margin-bottom: 2px; line-height: 1.25; }
+.msg-text { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; }
+.msg-meta { font-size: 0.68rem; line-height: 1; opacity: 0.75; margin-top: 4px; display: flex; justify-content: flex-end; align-items: center; gap: 5px; white-space: nowrap; }
+.notice { align-self: center; flex-shrink: 0; font-size: 0.78rem; color: var(--text-muted); background: rgba(30, 41, 59, 0.75); border: 1px solid var(--border); padding: 6px 14px; border-radius: 999px; text-align: center; }
+.notice a { color: #60a5fa; text-decoration: underline; }
+.typing-bar { padding: 4px 20px; font-size: 0.78rem; color: #93c5fd; min-height: 22px; }
+.transfer-bar { margin: 0 20px 8px; padding: 10px 14px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; display: none; align-items: center; gap: 12px; }
+.transfer-bar.show { display: flex; }
+.progress-track { flex: 1; height: 8px; background: var(--bg-input); border-radius: 999px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.15s; }
+.composer { padding: 14px 20px; border-top: 1px solid var(--border); background: var(--bg-sidebar); display: flex; gap: 10px; align-items: center; }
+.composer input[type="text"] { flex: 1; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-main); border-radius: 8px; padding: 11px 14px; font-size: 0.92rem; outline: none; }
+.composer input[type="text"]:focus { border-color: var(--accent); }
+/* Modal & Toast */
+.modal-bg { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+.modal-bg.open { display: flex; }
+.modal { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; width: 440px; max-width: 100%; padding: 20px; }
+.modal h3 { margin-bottom: 12px; font-size: 1.05rem; }
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 5px; }
+.field input { width: 100%; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-main); border-radius: 7px; padding: 9px 11px; outline: none; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.check-list { max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--bg-input); }
+.check-row { display: flex; align-items: center; gap: 8px; padding: 5px 4px; font-size: 0.85rem; }
+.toast-wrap { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 200; }
+.toast { background: var(--bg-panel); border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 8px; font-size: 0.84rem; max-width: 340px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35); }
+.toast.err { border-left-color: var(--danger); }
+.toast.ok { border-left-color: var(--success); }
+</style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-title"><span class="dot dot-online" id="sseDot"></span> P2PChat</div>
+      <span class="badge b-trusted">E2E + TOFU</span>
+    </div>
+    <div class="me-card">
+      <div class="me-top">
+        <strong id="meName">Đang tải...</strong>
+        <span style="color:var(--text-muted); font-size:0.75rem;" id="mePort">:--</span>
+      </div>
+      <div class="fp-box" id="meFingerprint" title="Bấm để copy Fingerprint" onclick="copyFingerprint()">FP: ...
+      </div>
+    </div>
+    <div class="actions-bar">
+      <button class="btn" style="flex:1" onclick="scanLan()">Quét LAN</button>
+      <button class="btn btn-ghost" onclick="openModal('connectModal')">+ IP:Port</button>
+      <button class="btn btn-ghost" onclick="openGroupModal()">+ Nhóm</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="peers" onclick="setTab('peers')">Peers</button>
+      <button class="tab" data-tab="groups" onclick="setTab('groups')">Nhóm</button>
+      <button class="tab" data-tab="contacts" onclick="setTab('contacts')">Danh bạ</button>
+      <button class="tab" data-tab="pex" onclick="setTab('pex')">Gợi ý</button>
+    </div>
+    <div class="list" id="sidebarList"></div>
+  </aside>
+  <main class="main">
+    <header class="chat-header">
+      <div class="chat-title-wrap">
+        <div class="avatar" id="chatAvatar">?</div>
+        <div>
+          <div style="font-weight:700; font-size:1rem;" id="chatTitle">Chọn một peer hoặc nhóm để bắt đầu
+          </div>
+          <div class="chat-sub" id="chatSub">Kết nối trực tiếp qua mạng LAN, không cần máy chủ trung gian
+          </div>
+        </div>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+    <section class="messages" id="messagesBox">
+      <div class="notice">🔒 Tất cả tin nhắn và file đều được mã hóa đầu cuối bằng RSA + khóa phiên.</div>
+    </section>
+    <div class="typing-bar" id="typingBar"></div>
+    <div class="transfer-bar" id="transferBar">
+      <div style="font-size:0.82rem; min-width:170px;" id="transferText">Đang truyền file...</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="transferFill"></div>
+      </div>
+      <button class="btn btn-danger" onclick="cancelActiveTransfer()">Hủy</button>
+    </div>
+    <form class="composer" onsubmit="sendCurrentMessage(event)">
+      <input type="file" id="filePicker" style="display:none" onchange="uploadSelectedFile(event)" />
+      <button type="button" class="btn btn-ghost" id="btnFile"
+        onclick="document.getElementById('filePicker').click()" disabled title="Gửi file">📎 File</button>
+      <input type="text" id="msgInput" placeholder="Nhập tin nhắn..." autocomplete="off" disabled
+        oninput="notifyTyping()" />
+      <button type="submit" class="btn" id="btnSend" disabled>Gửi</button>
+    </form>
+  </main>
+  <!-- Modal ket noi IP:Port -->
+  <div class="modal-bg" id="connectModal">
+    <div class="modal">
+      <h3>Kết nối thủ công (IP:Port)</h3>
+      <div class="field"><label>Địa chỉ IP</label><input id="connectIp" value="127.0.0.1"
+          placeholder="192.168.1.10" /></div>
+      <div class="field"><label>Cổng TCP</label><input id="connectPort" type="number" value="5001" /></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('connectModal')">Hủy</button>
+        <button class="btn" onclick="submitManualConnect()">Kết nối</button>
+      </div>
+    </div>
+  </div>
+  <!-- Modal tao nhom -->
+  <div class="modal-bg" id="groupModal">
+    <div class="modal">
+      <h3>Tạo nhóm chat P2P</h3>
+      <div class="field"><label>Tên nhóm</label><input id="groupNameInput" placeholder="Nhóm đồ án mạng" /></div>
+      <div class="field">
+        <label>Chọn thành viên</label>
+        <div class="check-list" id="groupMembersList"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('groupModal')">Hủy</button>
+        <button class="btn" onclick="submitCreateGroup()">Tạo nhóm</button>
+      </div>
+    </div>
+  </div>
+  <!-- Modal luu danh ba -->
+  <div class="modal-bg" id="contactModal">
+    <div class="modal">
+      <h3>Lưu vào danh bạ</h3>
+      <div class="field"><label>Tên gợi nhớ (Alias)</label><input id="contactAliasInput"
+          placeholder="VD: Máy của Minh" /></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('contactModal')">Hủy</button>
+        <button class="btn" onclick="submitSaveContact()">Lưu</button>
+      </div>
+    </div>
+  </div>
+  <!-- Modal xac minh TOFU -->
+  <div class="modal-bg" id="trustModal">
+    <div class="modal">
+      <h3 id="trustTitle">Xác minh danh tính (TOFU)</h3>
+      <p id="trustDesc" style="font-size:0.86rem; color:var(--text-muted); line-height:1.5; margin-bottom:10px;">
+      </p>
+      <div class="fp-box" id="trustFp" style="white-space:normal; word-break:break-all; cursor:default;"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('trustModal')">Để sau</button>
+        <button class="btn btn-danger" onclick="resolveTrust('block')">Chặn (Block)</button>
+        <button class="btn btn-success" onclick="resolveTrust('trust')">Tin cậy (Trust)</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast-wrap" id="toastWrap"></div>
+<script>
+    const state = {
+      me: null,
+      tab: "peers",
+      peers: {},          // peer_id -> peer dict
+      groups: {},         // group_id -> {name, members}
+      contacts: {},       // peer_id -> contact dict
+      suggested: [],      // PEX list
+      unread: {},         // "peer:<id>" or "group:<id>" -> int
+      history: {},        // key -> array of message objects
+      selected: null,     // { kind: "peer"|"group", id: string }
+      activeTransfer: null,
+      trustPrompt: null,
+      typingTimers: {},
+      lastTypingSent: 0,
+    };
+    const $ = id => document.getElementById(id);
+    function esc(str) {
+      return String(str ?? "").replace(/[&<>"']/g, m => (
+        { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]
+      ));
+    }
+    function fmtTime(ts) {
+      const d = ts ? new Date(ts * 1000) : new Date();
+      return d.toTimeString().slice(0, 8);
+    }
+    function toast(msg, type = "info") {
+      const el = document.createElement("div");
+      el.className = `toast ${type === "err" ? "err" : type === "ok" ? "ok" : ""}`;
+      el.textContent = msg;
+      $("toastWrap").appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+        ...opts,
+      });
+      return res.json();
+    }
+    function peerDisplayName(pid) {
+      const c = state.contacts[pid];
+      const p = state.peers[pid];
+      return (c && c.alias) || (p && (p.alias || p.name)) || (c && c.username) || pid.slice(0, 10);
+    }
+    function trustBadge(trustState) {
+      const s = String(trustState || "NEW").toUpperCase();
+      if (s === "TRUSTED") return `<span class="badge b-trusted">TRUSTED</span>`;
+      if (s === "BLOCKED") return `<span class="badge b-danger">BLOCKED</span>`;
+      if (s.includes("MISMATCH")) return `<span class="badge b-danger">MISMATCH</span>`;
+      return `<span class="badge b-new">NEW</span>`;
+    }
+    function copyFingerprint() {
+      if (!state.me) return;
+      navigator.clipboard?.writeText(state.me.fingerprint);
+      toast("Đã copy RSA Fingerprint của bạn", "ok");
+    }
+    // ---------------- Render Sidebar ----------------
+    function setTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll(".tab").forEach(el => el.classList.toggle("active", el.dataset.tab === tab));
+      renderSidebar();
+    }
+    function renderSidebar() {
+      const list = $("sidebarList");
+      list.innerHTML = "";
+      if (state.tab === "peers") {
+        const items = Object.values(state.peers).sort((a, b) =>
+          (b.connected ? 1 : 0) - (a.connected ? 1 : 0) || peerDisplayName(a.peer_id).localeCompare(peerDisplayName(b.peer_id))
+        );
+        if (!items.length) {
+          list.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;font-size:0.84rem;">Chưa thấy peer nào.<br/>Bấm <b>Quét LAN</b> hoặc <b>+ IP:Port</b>.</div>`;
+          return;
+        }
+        items.forEach(p => {
+          const key = `peer:${p.peer_id}`;
+          const unread = state.unread[key] || 0;
+          const active = state.selected?.kind === "peer" && state.selected.id === p.peer_id;
+          const dotClass = p.connected ? "dot-online" : (p.status === "online" ? "dot-lan" : "dot-off");
+          const latency = p.latency_ms != null ? ` • ${Math.round(p.latency_ms)}ms` : "";
+          const name = peerDisplayName(p.peer_id);
+          const div = document.createElement("div");
+          div.className = `item ${active ? "active" : ""}`;
+          div.onclick = () => selectChat("peer", p.peer_id);
+          div.innerHTML = `
+      <div class="avatar">${esc(name[0].toUpperCase())}<span class="dot avatar-dot ${dotClass}"></span></div>
+      <div class="item-body">
+       <div class="item-row">
+        <span class="item-name">${esc(name)}</span>
+        ${unread ? `<span class="badge b-unread">${unread}</span>` : trustBadge(p.trust_state)}
+       </div>
+       <div class="item-sub">${esc(p.ip)}:${esc(p.port)}${latency}</div>
+      </div>`;
+          list.appendChild(div);
+        });
+      } else if (state.tab === "groups") {
+        const entries = Object.entries(state.groups);
+        if (!entries.length) {
+          list.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;font-size:0.84rem;">Chưa có nhóm nào.<br/>Bấm <b>+ Nhóm</b> để tạo.</div>`;
+          return;
+        }
+        entries.forEach(([gid, g]) => {
+          const key = `group:${gid}`;
+          const unread = state.unread[key] || 0;
+          const active = state.selected?.kind === "group" && state.selected.id === gid;
+          const div = document.createElement("div");
+          div.className = `item ${active ? "active" : ""}`;
+          div.onclick = () => selectChat("group", gid);
+          div.innerHTML = `
+      <div class="avatar" style="background:linear-gradient(135deg,#10b981,#0ea5e9)">#</div>
+      <div class="item-body">
+       <div class="item-row">
+        <span class="item-name">${esc(g.name)}</span>
+        ${unread ? `<span class="badge b-unread">${unread}</span>` : ""}
+       </div>
+       <div class="item-sub">${Object.keys(g.members || {}).length} thành viên</div>
+      </div>`;
+          list.appendChild(div);
+        });
+      } else if (state.tab === "contacts") {
+        const entries = Object.entries(state.contacts);
+        if (!entries.length) {
+          list.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;font-size:0.84rem;">Danh bạ trống.</div>`;
+          return;
+        }
+        entries.forEach(([pid, c]) => {
+          const name = c.alias || c.username || pid.slice(0, 10);
+          const div = document.createElement("div");
+          div.className = "item";
+          div.onclick = () => { if (state.peers[pid]) selectChat("peer", pid); };
+          div.innerHTML = `
+      <div class="avatar">${esc(name[0].toUpperCase())}</div>
+      <div class="item-body">
+       <div class="item-row">
+        <span class="item-name">${esc(name)}</span>
+        <button class="btn btn-ghost" style="padding:3px 7px;font-size:0.72rem;" onclick="event.stopPropagation(); deleteContact('${esc(pid)}')">Xóa</button>
+       </div>
+       <div class="item-sub">${esc(c.address || pid.slice(0, 16))}</div>
+      </div>`;
+          list.appendChild(div);
+        });
+      } else if (state.tab === "pex") {
+        if (!state.suggested.length) {
+          list.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;font-size:0.84rem;">Chưa có peer gợi ý (PEX).<br/>Chọn 1 peer đang kết nối và bấm <b>Hỏi PEX</b>.</div>`;
+          return;
+        }
+        state.suggested.forEach(p => {
+          const div = document.createElement("div");
+          div.className = "item";
+          div.innerHTML = `
+      <div class="avatar">${esc((p.username || "?")[0].toUpperCase())}</div>
+      <div class="item-body">
+       <div class="item-row">
+        <span class="item-name">${esc(p.username || "Unknown")}</span>
+        <button class="btn" style="padding:4px 8px;font-size:0.74rem;" onclick="connectPeer('${esc(p.ip)}', ${Number(p.port)})">Kết nối</button>
+       </div>
+       <div class="item-sub">${esc(p.ip)}:${esc(p.port)}</div>
+      </div>`;
+          list.appendChild(div);
+        });
+      }
+    }
+    // ---------------- Chat View ----------------
+    async function selectChat(kind, id) {
+      state.selected = { kind, id };
+      const key = `${kind}:${id}`;
+      state.unread[key] = 0;
+      $("msgInput").disabled = false;
+      $("btnSend").disabled = false;
+      $("btnFile").disabled = (kind !== "peer");
+      renderHeader();
+      renderSidebar();
+      if (!state.history[key]) {
+        const qs = kind === "peer" ? `peer_id=${encodeURIComponent(id)}` : `group_id=${encodeURIComponent(id)}`;
+        const res = await api(`/api/history?${qs}`);
+        state.history[key] = res.messages || [];
+      }
+      renderMessages();
+      $("msgInput").focus();
+    }
+    function renderHeader() {
+      const sel = state.selected;
+      const actions = $("headerActions");
+      actions.innerHTML = "";
+      if (!sel) return;
+      if (sel.kind === "peer") {
+        const p = state.peers[sel.id] || { peer_id: sel.id, name: sel.id.slice(0, 10), ip: "?", port: "?", trust_state: "NEW" };
+        const name = peerDisplayName(sel.id);
+        $("chatAvatar").textContent = name[0].toUpperCase();
+        $("chatTitle").textContent = name;
+        const conn = p.connected ? "🟢 Đã kết nối TCP" : "⚪ Chưa kết nối TCP";
+        const lat = p.latency_ms != null ? ` • ${Math.round(p.latency_ms)} ms` : "";
+        $("chatSub").innerHTML = `<span>${esc(p.ip)}:${esc(p.port)} • ${conn}${lat}</span> ${trustBadge(p.trust_state)}`;
+        const isBlocked = String(p.trust_state).toUpperCase() === "BLOCKED";
+        actions.innerHTML = `
+     ${p.connected
+            ? `<button class="btn btn-ghost" onclick="disconnectPeer('${esc(sel.id)}')">Ngắt</button>
+       <button class="btn btn-ghost" onclick="requestPex('${esc(sel.id)}')">Hỏi PEX</button>`
+            : `<button class="btn" onclick="connectPeer('${esc(p.ip)}', ${Number(p.port)})">Kết nối TCP</button>`}
+     ${isBlocked
+            ? `<button class="btn btn-success" onclick="setTrust('${esc(sel.id)}', 'unblock')">Bỏ chặn</button>`
+            : `<button class="btn btn-success" onclick="setTrust('${esc(sel.id)}', 'trust')">Tin cậy</button>
+       <button class="btn btn-danger" onclick="setTrust('${esc(sel.id)}', 'block')">Chặn</button>`}
+     <button class="btn btn-ghost" onclick="openContactModal()">Danh bạ</button>
+    `;
+      } else {
+        const g = state.groups[sel.id] || { name: sel.id, members: {} };
+        $("chatAvatar").textContent = "#";
+        $("chatTitle").textContent = g.name;
+        const names = Object.values(g.members || {}).join(", ");
+        $("chatSub").textContent = `Thành viên (${Object.keys(g.members || {}).length}): ${names}`;
+      }
+    }
+    function renderMessages() {
+      const sel = state.selected;
+      if (!sel) return;
+      const key = `${sel.kind}:${sel.id}`;
+      const box = $("messagesBox");
+      box.innerHTML = `<div class="notice">🔒 Phiên mã hóa đầu cuối • Lịch sử được đồng bộ từ SQLite cục bộ.</div>`;
+      (state.history[key] || []).forEach(m => {
+        if (m.system) {
+          const n = document.createElement("div");
+          n.className = "notice";
+          n.innerHTML = m.html || esc(m.content);
+          box.appendChild(n);
+          return;
+        }
+        const div = document.createElement("div");
+        const dir = m.direction === "out" ? "out" : "in";
+        div.className = `msg ${dir}`;
+        const showSender = sel.kind === "group" && dir === "in";
+        const statusIcon = dir === "out"
+          ? (m.status === "delivered" ? "✓✓" : m.status === "queued" ? "⏳ chờ offline" : "✓")
+          : "🔐";
+        const senderHtml = showSender ? `<div class="msg-sender">${esc(m.sender || "Peer")}</div>` : "";
+        const textContent = String(m.content ?? "").trim();
+        div.innerHTML = `${senderHtml}<div class="msg-text">${esc(textContent)}</div><div class="msg-meta"><span>${fmtTime(m.ts)}</span><span>${statusIcon}</span></div>`;
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+    // ---------------- Actions ----------------
+    async function sendCurrentMessage(e) {
+      e.preventDefault();
+      if (!state.selected) return;
+      const input = $("msgInput");
+      const text = input.value.trim();
+      if (!text) return;
+      const { kind, id } = state.selected;
+      const key = `${kind}:${id}`;
+      input.value = "";
+      if (kind === "peer") {
+        const res = await api("/api/send", { method: "POST", body: JSON.stringify({ peer_id: id, text }) });
+        if (res.ok) {
+          const connected = state.peers[id]?.connected;
+          (state.history[key] ||= []).push({
+            direction: "out", content: text, ts: res.ts, status: connected ? "sent" : "queued"
+          });
+          renderMessages();
+        } else {
+          toast(res.error || "Không gửi được tin nhắn", "err");
+        }
+      } else {
+        const res = await api("/api/groups/send", { method: "POST", body: JSON.stringify({ group_id: id, text }) });
+        if (res.ok) {
+          (state.history[key] ||= []).push({ direction: "out", content: text, ts: res.ts, status: "sent" });
+          renderMessages();
+        }
+      }
+    }
+    function notifyTyping() {
+      if (state.selected?.kind !== "peer") return;
+      const now = Date.now();
+      if (now - state.lastTypingSent < 2000) return;
+      state.lastTypingSent = now;
+      api("/api/typing", { method: "POST", body: JSON.stringify({ peer_id: state.selected.id }) }).catch(() => { });
+    }
+    async function uploadSelectedFile(e) {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file || state.selected?.kind !== "peer") return;
+      const peerId = state.selected.id;
+      toast(`Đang gửi file: ${file.name}...`);
+      try {
+        const url = `/api/upload?peer_id=${encodeURIComponent(peerId)}&filename=${encodeURIComponent(file.name)}`;
+        const res = await fetch(url, { method: "POST", body: file });
+        const data = await res.json();
+        if (!data.ok) toast(data.error || "Gửi file thất bại", "err");
+      } catch (err) {
+        toast("Lỗi tải file lên server cục bộ", "err");
+      }
+    }
+    async function cancelActiveTransfer() {
+      if (!state.activeTransfer) return;
+      await api("/api/cancel-transfer", { method: "POST", body: JSON.stringify({ transfer_id: state.activeTransfer.id }) });
+    }
+    async function scanLan() {
+      await api("/api/discover", { method: "POST", body: "{}" });
+      toast("Đã phát gói UDP quét mạng LAN");
+    }
+    async function connectPeer(ip, port) {
+      const res = await api("/api/connect", { method: "POST", body: JSON.stringify({ ip, port }) });
+      if (res.ok) toast(`Đang kết nối tới ${ip}:${port}...`);
+    }
+    async function disconnectPeer(peerId) {
+      await api("/api/disconnect", { method: "POST", body: JSON.stringify({ peer_id: peerId }) });
+      toast("Đã ngắt kết nối TCP");
+    }
+    async function setTrust(peerId, action) {
+      const res = await api("/api/trust", { method: "POST", body: JSON.stringify({ peer_id: peerId, action }) });
+      if (res.ok) {
+        if (state.peers[peerId]) state.peers[peerId].trust_state = res.trust_state;
+        renderSidebar();
+        renderHeader();
+        toast(`Đã cập nhật trạng thái: ${res.trust_state}`, "ok");
+      }
+    }
+    async function requestPex(peerId) {
+      const res = await api("/api/pex", { method: "POST", body: JSON.stringify({ peer_id: peerId }) });
+      if (res.ok) toast("Đã yêu cầu danh sách peer gợi ý (PEX)");
+    }
+    // ---------------- Modals ----------------
+    function openModal(id) { $(id).classList.add("open"); }
+    function closeModal(id) { $(id).classList.remove("open"); }
+    async function submitManualConnect() {
+      const ip = $("connectIp").value.trim();
+      const port = parseInt($("connectPort").value, 10);
+      closeModal("connectModal");
+      await connectPeer(ip, port);
+    }
+    function openGroupModal() {
+      const box = $("groupMembersList");
+      const peers = Object.values(state.peers);
+      box.innerHTML = peers.length
+        ? peers.map(p => `<label class="check-row"><input type="checkbox" value="${esc(p.peer_id)}" /> ${esc(peerDisplayName(p.peer_id))} (${esc(p.ip)})</label>`).join("")
+        : `<div style="color:var(--text-muted);font-size:0.82rem;">Chưa có peer nào để thêm.</div>`;
+      openModal("groupModal");
+    }
+    async function submitCreateGroup() {
+      const name = $("groupNameInput").value.trim() || "Nhóm mới";
+      const member_ids = [...document.querySelectorAll("#groupMembersList input:checked")].map(i => i.value);
+      const res = await api("/api/groups", { method: "POST", body: JSON.stringify({ name, member_ids }) });
+      if (res.ok) {
+        state.groups = res.groups;
+        closeModal("groupModal");
+        setTab("groups");
+        selectChat("group", res.group_id);
+        toast("Đã tạo nhóm " + name, "ok");
+      } else {
+        toast(res.error || "Tạo nhóm thất bại", "err");
+      }
+    }
+    function openContactModal() {
+      if (state.selected?.kind !== "peer") return;
+      const c = state.contacts[state.selected.id];
+      $("contactAliasInput").value = c?.alias || peerDisplayName(state.selected.id);
+      openModal("contactModal");
+    }
+    async function submitSaveContact() {
+      if (state.selected?.kind !== "peer") return;
+      const pid = state.selected.id;
+      const p = state.peers[pid] || {};
+      const alias = $("contactAliasInput").value.trim();
+      const res = await api("/api/contacts", {
+        method: "POST",
+        body: JSON.stringify({ peer_id: pid, username: p.name, address: `${p.ip}:${p.port}`, fingerprint: p.fingerprint, alias })
+      });
+      if (res.ok) {
+        state.contacts = res.contacts;
+        closeModal("contactModal");
+        renderSidebar();
+        renderHeader();
+        toast("Đã lưu vào danh bạ", "ok");
+      }
+    }
+    async function deleteContact(pid) {
+      const res = await api("/api/contacts/delete", { method: "POST", body: JSON.stringify({ peer_id: pid }) });
+      if (res.ok) {
+        state.contacts = res.contacts;
+        renderSidebar();
+        renderHeader();
+      }
+    }
+    function showTrustModal(req) {
+      state.trustPrompt = req;
+      const isMismatch = String(req.state).toUpperCase().includes("MISMATCH");
+      $("trustTitle").textContent = isMismatch ? "⚠️ Cảnh báo MISMATCH khóa công khai!" : "🔐 Xác nhận Peer mới (TOFU)";
+      $("trustDesc").textContent = isMismatch
+        ? `Khóa công khai của ${peerDisplayName(req.peer_id)} KHÔNG KHỚP với lần gặp trước! Có thể là máy cài lại hoặc giả mạo (MITM).`
+        : `Phát hiện peer mới: ${peerDisplayName(req.peer_id)}. Hãy đối chiếu mã Fingerprint bên dưới với người gửi:`;
+      $("trustFp").textContent = req.fingerprint;
+      openModal("trustModal");
+    }
+    async function resolveTrust(action) {
+      if (!state.trustPrompt) return;
+      const pid = state.trustPrompt.peer_id;
+      closeModal("trustModal");
+      state.trustPrompt = null;
+      await setTrust(pid, action);
+    }
+    // ---------------- SSE Real-time Events ----------------
+    function handleEvent(ev) {
+      const { type, data } = ev;
+      if (type === "peer") {
+        state.peers[data.peer_id] = data;
+        renderSidebar();
+        if (state.selected?.kind === "peer" && state.selected.id === data.peer_id) renderHeader();
+      } else if (type === "message") {
+        const key = `peer:${data.peer_id}`;
+        if (state.history[key]) state.history[key].push(data);
+        if (state.selected?.kind === "peer" && state.selected.id === data.peer_id) {
+          renderMessages();
+        } else {
+          state.unread[key] = (state.unread[key] || 0) + 1;
+          renderSidebar();
+        }
+      } else if (type === "group_message") {
+        const key = `group:${data.group_id}`;
+        if (state.history[key]) state.history[key].push({ direction: "in", sender: data.sender, content: data.content, ts: data.ts });
+        if (state.selected?.kind === "group" && state.selected.id === data.group_id) {
+          renderMessages();
+        } else {
+          state.unread[key] = (state.unread[key] || 0) + 1;
+          renderSidebar();
+        }
+      } else if (type === "group_update") {
+        state.groups = data.groups || state.groups;
+        renderSidebar();
+      } else if (type === "typing") {
+        if (state.selected?.kind === "peer" && state.selected.id === data.peer_id) {
+          $("typingBar").textContent = `${peerDisplayName(data.peer_id)} đang nhập...`;
+          clearTimeout(state.typingTimers[data.peer_id]);
+          state.typingTimers[data.peer_id] = setTimeout(() => { $("typingBar").textContent = ""; }, 3000);
+        }
+      } else if (type === "message_status") {
+        const key = `peer:${data.peer_id}`;
+        const list = state.history[key];
+        if (list) {
+          for (let i = list.length - 1; i >= 0; i--) {
+            if (list[i].direction === "out") { list[i].status = data.status; break; }
+          }
+          if (state.selected?.kind === "peer" && state.selected.id === data.peer_id) renderMessages();
+        }
+      } else if (type === "transfer_started") {
+        state.activeTransfer = data;
+        $("transferBar").classList.add("show");
+        $("transferText").textContent = `${data.direction === "out" ? "Đang gửi" : "Đang nhận"}: ${data.name} (0%)`;
+        $("transferFill").style.width = "0%";
+      } else if (type === "transfer_progress") {
+        if (!state.activeTransfer || state.activeTransfer.id === data.id) {
+          $("transferBar").classList.add("show");
+          const label = state.activeTransfer ? state.activeTransfer.name : data.id;
+          $("transferText").textContent = `Truyền file ${label}: ${data.percent}%`;
+          $("transferFill").style.width = `${data.percent}%`;
+        }
+      } else if (type === "transfer_complete") {
+        $("transferBar").classList.remove("show");
+        state.activeTransfer = null;
+        const key = data.peer_id ? `peer:${data.peer_id}` : null;
+        if (data.success) {
+          const link = data.download_url
+            ? `📁 Đã nhận file: <a href="${data.download_url}" download>${esc(data.filename)}</a>`
+            : `📁 Đã gửi xong file: ${esc(data.filename)}`;
+          if (key && state.history[key]) state.history[key].push({ system: true, html: link });
+          toast(`Truyền file hoàn tất: ${data.filename}`, "ok");
+        } else {
+          if (key && state.history[key]) state.history[key].push({ system: true, content: `⚠️ Truyền file thất bại hoặc đã hủy.` });
+          toast("Truyền file thất bại hoặc đã bị hủy", "err");
+        }
+        if (state.selected?.kind === "peer" && state.selected.id === data.peer_id) renderMessages();
+      } else if (type === "trust_required") {
+        showTrustModal(data);
+      } else if (type === "suggested_peers") {
+        state.suggested = data.peers || [];
+        if (state.tab === "pex") renderSidebar();
+        toast(`Nhận được ${state.suggested.length} peer gợi ý (PEX)`);
+      } else if (type === "error") {
+        toast(data.message, "err");
+      }
+    }
+    function connectSSE() {
+      const es = new EventSource("/api/events");
+      es.onopen = () => { $("sseDot").className = "dot dot-online"; };
+      es.onerror = () => { $("sseDot").className = "dot dot-off"; };
+      es.onmessage = e => {
+        try { handleEvent(JSON.parse(e.data)); } catch { }
+      };
+    }
+    async function init() {
+      const data = await api("/api/state");
+      state.me = data.me;
+      state.groups = data.groups || {};
+      state.contacts = data.contacts || {};
+      state.suggested = data.suggested_peers || [];
+      (data.peers || []).forEach(p => { state.peers[p.peer_id] = p; });
+      $("meName").textContent = state.me.username;
+      $("mePort").textContent = `P2P :${state.me.port}`;
+      $("meFingerprint").textContent = `FP: ${state.me.fingerprint}`;
+      renderSidebar();
+      connectSSE();
+      if (data.pending_trust?.length) showTrustModal(data.pending_trust[0]);
+    }
+    init();
+</script>
+</body>
+</html>
