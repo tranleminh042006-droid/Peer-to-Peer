@@ -1,5 +1,7 @@
 # P2PChat: Ứng dụng chat ngang hàng trong mạng LAN
 
+Đồ án môn Lập trình Mạng.
+
 P2PChat cho phép các máy trong cùng mạng LAN tự tìm thấy nhau, nhắn tin và gửi file trực tiếp mà không cần máy chủ trung gian. Ứng dụng viết bằng Python, giao diện dùng customtkinter.
 
 ## Tính năng
@@ -95,7 +97,3 @@ Gói tin TCP gồm 4 byte độ dài (big-endian), theo sau là chuỗi JSON.
 - File gửi đến được nhận tự động, không hỏi người dùng.
 - Private key và lịch sử chat lưu trên máy không mã hóa. Không commit `data/` và các file `*.db` (đã có trong `.gitignore`).
 - Chưa có nút bỏ chặn trên giao diện.
-
-| | | |
-| | | |
-| | | |
